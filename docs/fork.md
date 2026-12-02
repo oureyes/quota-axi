@@ -57,14 +57,18 @@ validated again.
 
 Validated on December 2, 2026, against the `bl` 2.5.0 CLI. A live read of
 `bl usage token-plan --output json` returned a numeric monthly percentage and
-a valid monthly reset; the response had no weekly window or model limits. The
-check printed only field-presence results, not the account's quota values.
+a valid monthly reset; the response had no weekly window or model limits. A live
+`quota-axi --provider alibaba --full --json` read then reported a fresh monthly
+window, a derived cycle, a known `all_models` scope, and numeric `spendPriority`.
+`quota-axi auth` reported the Alibaba source available. The checks printed only
+field presence and statuses, not quota values or timestamps.
 
-The locked dependency install, TypeScript build, ESLint, Prettier check,
-generated-skill check, and full Vitest suite passed. Vitest reported 2,454
-passed and one skipped. The direct installed binaries were used for the
-quality checks because `pnpm run` remained blocked during startup in this
-environment; `pnpm install --frozen-lockfile` itself completed successfully.
+The TypeScript build, ESLint, Prettier check, generated-skill check, and full
+Vitest suite passed for the addendum. Vitest reported 2,458 passed and one
+skipped. The direct installed binaries were used for the quality checks because
+`pnpm run` remained blocked during startup in this environment. The frozen-lock
+dependency install had completed for the previous revision; dependencies did
+not change in this addendum.
 
 ## Local macOS installation
 
