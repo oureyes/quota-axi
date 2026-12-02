@@ -186,12 +186,35 @@ describe("quota semantics", () => {
     ]);
   });
 
-  it("uses a monthly-only Alibaba window for account availability without guessing its cycle", () => {
+  it("derives Alibaba monthly pace, runway, and spendPriority from its subscription cycle", () => {
     const result = withQuotaSemantics(
       provider("alibaba", [
         window("monthly", "monthly", 30, {
+          startsAt: offsetFromGeneratedAt(-20 * 24 * 60 * 60),
           resetsAt: offsetFromGeneratedAt(10 * 24 * 60 * 60),
         }),
+      ]),
+      GENERATED_AT,
+    );
+
+    expect(result.windows[0]?.pace).toMatchObject({
+      status: "ahead",
+      cycleBasis: "starts_at_resets_at",
+      cycleSeconds: 30 * 24 * 60 * 60,
+      burnMultiple: 1.05,
+    });
+    const allModels = result.quotaSemantics?.effectiveAvailability.find(
+      ({ scope }) => scope === "all_models",
+    );
+    expect(allModels?.runway?.status).toBe("projected_exhaustion");
+    expect(allModels?.selection?.status).toBe("known");
+    expect(typeof allModels?.selection?.spendPriority).toBe("number");
+  });
+
+  it("keeps missing_cycle when the Alibaba monthly reset is unavailable", () => {
+    const result = withQuotaSemantics(
+      provider("alibaba", [
+        window("monthly", "monthly", 30),
         window("model:qwen3-max", "model", 91),
       ]),
       GENERATED_AT,

@@ -2228,6 +2228,8 @@ describe("--tui theme selection", () => {
 describe("default TOON decision blocks", () => {
   it("publishes Alibaba monthly availability in TOON and normalized JSON", async () => {
     useTempCache();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-02T12:00:00.000Z"));
     PROVIDERS.alibaba = providerWithQuota({
       ...freshAlibabaQuota(),
       windows: [
@@ -2237,6 +2239,7 @@ describe("default TOON decision blocks", () => {
           kind: "monthly",
           percentUsed: Number("18.372141099626998"),
           percentRemaining: 81.627858900373,
+          startsAt: "2026-11-12T16:00:00.000Z",
           resetsAt: "2026-12-12T16:00:00.000Z",
         },
       ],
@@ -2257,7 +2260,12 @@ describe("default TOON decision blocks", () => {
         id: "monthly",
         kind: "monthly",
         percentRemaining: 81.627858900373,
+        startsAt: "2026-11-12T16:00:00.000Z",
         resetsAt: "2026-12-12T16:00:00.000Z",
+        pace: expect.objectContaining({
+          cycleBasis: "starts_at_resets_at",
+          cycleSeconds: 30 * 24 * 60 * 60,
+        }),
       }),
     );
     expect(
@@ -2267,6 +2275,10 @@ describe("default TOON decision blocks", () => {
         scope: "all_models",
         effectivePercentRemaining: 81.627858900373,
         boundedBy: ["monthly"],
+        selection: expect.objectContaining({
+          status: "known",
+          spendPriority: expect.any(Number),
+        }),
       }),
     );
   });

@@ -1,4 +1,5 @@
 import * as processUtils from "../lib/process.js";
+import { calendarMonthsBefore } from "../lib/time.js";
 import type {
   AuthProviderReport,
   AuthSourceReport,
@@ -164,12 +165,17 @@ export function normalizeAlibabaUsage(raw: unknown): NormalizedAlibabaUsage {
     );
     const percentRemaining = 100 - percentUsed;
     const reset = parseAlibabaReset(root.per1MonthResetTime);
+    // Token Plan cycles follow the subscription month, not calendar months.
+    // Step back one calendar month from Alibaba's reset and let the shared
+    // pace engine derive the cycle length from these two timestamps.
+    const startsAt = reset ? calendarMonthsBefore(reset, 1) : undefined;
     windows.push({
       id: "monthly",
       label: "month",
       kind: "monthly",
       percentUsed,
       percentRemaining,
+      ...(startsAt ? { startsAt } : {}),
       ...(reset ? { resetsAt: reset } : {}),
     });
   }

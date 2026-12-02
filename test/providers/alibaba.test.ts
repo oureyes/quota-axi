@@ -106,7 +106,7 @@ describe("Alibaba bl usage provider", () => {
     });
   });
 
-  it("normalizes the monthly Token Plan payload without inventing a cycle", async () => {
+  it("normalizes the monthly Token Plan payload with its calendar cycle", async () => {
     const argsFile = join(tempDir, "args");
     installMockBl(
       argsFile,
@@ -130,12 +130,37 @@ describe("Alibaba bl usage provider", () => {
           kind: "monthly",
           percentUsed: Number("18.372141099626998"),
           percentRemaining: 81.627858900373,
+          startsAt: "2026-11-12T16:00:00.000Z",
           resetsAt: "2026-12-12T16:00:00.000Z",
         },
       ],
     });
     expect(report.windows[0]).not.toHaveProperty("windowSeconds");
-    expect(report.windows[0]).not.toHaveProperty("startsAt");
+  });
+
+  it.each([
+    [
+      "a regular subscription day",
+      "2026-12-12T16:00:00.000Z",
+      "2026-11-12T16:00:00.000Z",
+    ],
+    [
+      "a 28-day February",
+      "2027-03-31T16:00:00.000Z",
+      "2027-02-28T16:00:00.000Z",
+    ],
+    [
+      "a leap-year February",
+      "2028-03-31T16:00:00.000Z",
+      "2028-02-29T16:00:00.000Z",
+    ],
+  ])("derives monthly startsAt across %s", (_description, reset, start) => {
+    expect(
+      normalizeAlibabaUsage({
+        per1MonthPercentage: 0.3,
+        per1MonthResetTime: reset,
+      }).windows[0]?.startsAt,
+    ).toBe(start);
   });
 
   it("keeps weekly, monthly, and repeated model limits as separate windows", () => {

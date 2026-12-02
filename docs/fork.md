@@ -10,14 +10,42 @@ state that the weekly quota was removed on September 22, 2026. A monthly
 window therefore determines the active account bound when the CLI also emits
 the old weekly field; that weekly window remains visible in raw output for
 compatibility. A weekly-only legacy payload still determines the account
-bound. The monthly reset comes from Alibaba, with no cycle duration or start
-inferred.
+bound. The monthly reset comes from Alibaba. Its cycle start is derived by
+stepping back one calendar month, clamping to the last day of shorter months;
+the shared pace engine derives the duration and metrics from those timestamps.
+No fixed 30-day duration is assumed, and a missing reset still leaves the
+cycle unknown.
+
+## Monthly cycle and Firstmate integration
+
+The provider reads quota only from `bl usage token-plan --output json`. The
+monthly reset is normalized once, and `calendarMonthsBefore(reset, 1)` derives
+the subscription-cycle start. Pace, burn multiple, runway, and `spendPriority`
+remain calculations owned by quota-axi's shared interpretation engine.
+
+The existing Firstmate dispatch resolver makes one `quota-axi --json` call and
+matches configured candidates against `quotaSemantics.effectiveAvailability`.
+An `all_models` Alibaba scope applies to the account's Alibaba candidates, so
+the resolver does not need `quota-axi models` and does not use its model
+catalog. Workstream B was therefore not implemented: adding catalog entries
+would not change the current integration contract. The read-only reference
+configuration uses `qwen3.8-flash`, `qwen3.8-max`, and
+`deepseek-v4-flash-0731` under the `qwen-token-plan-individual` runtime; the
+Alibaba [Personal Edition supported-models page](https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-overview)
+lists those model IDs. The runtime namespace is configuration metadata, not an
+Alibaba model ID.
+
+No live model spawn was run during this change. A spawn makes an external model
+call and consumes subscription Credits; Alibaba documents Token Plan for
+interactive tool use and excludes automation scripts and non-interactive
+batch calls. Validate a real spawn manually through the configured runtime.
 
 ## Baseline and remotes
 
 - Upstream: `https://github.com/kunchenguid/quota-axi.git` (fetch only).
 - Baseline commit: `9fe50cc` (`fix(agy): preserve active quota signals past epoch reset sentinels`).
-- Feature branch: `fix/alibaba-monthly-token-plan`.
+- Original feature branch: `fix/alibaba-monthly-token-plan` (merged into `main`).
+- Active integration branch: `main`.
 - Fork remote: `git@github.com:oureyes/quota-axi.git` (`origin`).
 - Release tag: `quota-axi-alibaba-monthly-0.1.70`.
 
@@ -58,7 +86,7 @@ directory:
 
 ```sh
 cd "$HOME/Projects/quota-axi"
-git checkout quota-axi-alibaba-monthly-0.1.70
+git checkout main
 pnpm install --frozen-lockfile
 pnpm run build
 npm link
