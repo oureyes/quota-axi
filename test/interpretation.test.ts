@@ -186,6 +186,66 @@ describe("quota semantics", () => {
     ]);
   });
 
+  it("uses a monthly-only Alibaba window for account availability without guessing its cycle", () => {
+    const result = withQuotaSemantics(
+      provider("alibaba", [
+        window("monthly", "monthly", 30, {
+          resetsAt: offsetFromGeneratedAt(10 * 24 * 60 * 60),
+        }),
+        window("model:qwen3-max", "model", 91),
+      ]),
+      GENERATED_AT,
+    );
+
+    expect(result.quotaSemantics).toMatchObject({
+      status: "known",
+      effectiveAvailability: [
+        {
+          scope: "all_models",
+          status: "known",
+          effectivePercentRemaining: 30,
+          boundedBy: ["monthly"],
+        },
+        {
+          scope: "model:qwen3-max",
+          status: "known",
+          effectivePercentRemaining: 91,
+          boundedBy: ["model:qwen3-max"],
+        },
+      ],
+    });
+    expect(result.windows[0]?.pace).toMatchObject({
+      status: "unknown",
+      reason: "missing_cycle",
+    });
+    expect(result.windows[0]).not.toHaveProperty("windowSeconds");
+    expect(result.windows[0]).not.toHaveProperty("startsAt");
+  });
+
+  it("uses monthly as the active Token Plan bound when a legacy weekly window is also returned", () => {
+    const result = withQuotaSemantics(
+      provider("alibaba", [
+        window("weekly", "weekly", 22),
+        window("monthly", "monthly", 30),
+      ]),
+      GENERATED_AT,
+    );
+
+    expect(result.quotaSemantics?.effectiveAvailability).toEqual([
+      expect.objectContaining({
+        scope: "all_models",
+        status: "known",
+        effectivePercentRemaining: 30,
+        boundedBy: ["monthly"],
+        limitingWindowIds: ["monthly"],
+      }),
+    ]);
+    expect(result.quotaSemantics?.unresolvedWindowIds).toBeUndefined();
+    expect(result.quotaSemantics?.description).toContain(
+      "not treated as a concurrent cap",
+    );
+  });
+
   it("does not block Claude effective runway when five_hour has not been triggered yet (no resetsAt)", () => {
     const result = withQuotaSemantics(
       provider("claude", [

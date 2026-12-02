@@ -2226,6 +2226,51 @@ describe("--tui theme selection", () => {
 });
 
 describe("default TOON decision blocks", () => {
+  it("publishes Alibaba monthly availability in TOON and normalized JSON", async () => {
+    useTempCache();
+    PROVIDERS.alibaba = providerWithQuota({
+      ...freshAlibabaQuota(),
+      windows: [
+        {
+          id: "monthly",
+          label: "month",
+          kind: "monthly",
+          percentUsed: Number("18.372141099626998"),
+          percentRemaining: 81.627858900373,
+          resetsAt: "2026-12-12T16:00:00.000Z",
+        },
+      ],
+    });
+
+    const toon = await capture(["--provider", "alibaba"]);
+    const monthlyQuota = toonRows(toon, "quota").find(
+      (row) => row[0] === "alibaba",
+    );
+    expect(monthlyQuota?.[1]).toBe("all_models");
+    expect(Number(monthlyQuota?.[2])).toBeCloseTo(81.627858900373, 10);
+
+    const json = JSON.parse(
+      await capture(["--provider", "alibaba", "--json", "--full"]),
+    ) as QuotaAxiResponse;
+    expect(json.providers[0]?.windows).toContainEqual(
+      expect.objectContaining({
+        id: "monthly",
+        kind: "monthly",
+        percentRemaining: 81.627858900373,
+        resetsAt: "2026-12-12T16:00:00.000Z",
+      }),
+    );
+    expect(
+      json.providers[0]?.quotaSemantics?.effectiveAvailability,
+    ).toContainEqual(
+      expect.objectContaining({
+        scope: "all_models",
+        effectivePercentRemaining: 81.627858900373,
+        boundedBy: ["monthly"],
+      }),
+    );
+  });
+
   it("names every requested provider in quota[] or attention[]", async () => {
     useTempCache();
     PROVIDERS.claude = providerWithQuota(freshClaudeQuota());

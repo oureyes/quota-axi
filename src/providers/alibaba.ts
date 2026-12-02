@@ -140,16 +140,34 @@ async function inspectAuthWithDependencies(
 export function normalizeAlibabaUsage(raw: unknown): NormalizedAlibabaUsage {
   const root = objectValue(raw);
   if (!root) return { windows: [] };
-  const usage = numberValue(root.per1WeekPercentage);
   const windows: QuotaWindow[] = [];
-  if (usage !== undefined) {
-    const percentUsed = clampPercentage(usage <= 1 ? usage * 100 : usage);
+  const weeklyUsage = numberValue(root.per1WeekPercentage);
+  if (weeklyUsage !== undefined) {
+    const percentUsed = clampPercentage(
+      weeklyUsage <= 1 ? weeklyUsage * 100 : weeklyUsage,
+    );
     const percentRemaining = 100 - percentUsed;
     const reset = parseAlibabaReset(root.per1WeekResetTime);
     windows.push({
       id: "weekly",
       label: "week",
       kind: "weekly",
+      percentUsed,
+      percentRemaining,
+      ...(reset ? { resetsAt: reset } : {}),
+    });
+  }
+  const monthlyUsage = numberValue(root.per1MonthPercentage);
+  if (monthlyUsage !== undefined) {
+    const percentUsed = clampPercentage(
+      monthlyUsage <= 1 ? monthlyUsage * 100 : monthlyUsage,
+    );
+    const percentRemaining = 100 - percentUsed;
+    const reset = parseAlibabaReset(root.per1MonthResetTime);
+    windows.push({
+      id: "monthly",
+      label: "month",
+      kind: "monthly",
       percentUsed,
       percentRemaining,
       ...(reset ? { resetsAt: reset } : {}),
@@ -170,6 +188,8 @@ function isAlibabaUsagePayload(raw: unknown): boolean {
     "plan",
     "per1WeekPercentage",
     "per1WeekResetTime",
+    "per1MonthPercentage",
+    "per1MonthResetTime",
     "limits",
   ].some((key) => key in root);
   if (!hasRecognizedField) return false;
@@ -177,6 +197,7 @@ function isAlibabaUsagePayload(raw: unknown): boolean {
     "planName",
     "plan",
     "per1WeekPercentage",
+    "per1MonthPercentage",
     "limits",
   ].some((key) => key in root);
   if (!hasUsageEvidence) return false;
@@ -187,6 +208,10 @@ function isAlibabaUsagePayload(raw: unknown): boolean {
       numberValue(root.per1WeekPercentage) === undefined) ||
     ("per1WeekResetTime" in root &&
       !isValidAlibabaResetValue(root.per1WeekResetTime)) ||
+    ("per1MonthPercentage" in root &&
+      numberValue(root.per1MonthPercentage) === undefined) ||
+    ("per1MonthResetTime" in root &&
+      !isValidAlibabaResetValue(root.per1MonthResetTime)) ||
     ("limits" in root &&
       (!Array.isArray(root.limits) ||
         root.limits.some((limit) => !isValidAlibabaModelLimit(limit))))

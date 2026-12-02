@@ -157,7 +157,8 @@ This reference details the credential sources, endpoint contracts, quota window 
 
 ## 13. Alibaba Cloud (`alibaba`)
 
-- **CLI Fallback**: Uses read-only `bl` usage command. Maintains established account bounds without own-window overrides unless empirical evidence exists.
+- **CLI Fallback**: Uses the read-only `bl usage token-plan --output json` command. It accepts monthly `per1MonthPercentage` and legacy weekly `per1WeekPercentage` payloads, plus separately scoped model limits; a reset timestamp alone is not usage evidence. Alibaba removed the Token Plan weekly quota on September 22, 2026, so when both fields appear the monthly window is the active `all_models` bound and the weekly window remains raw legacy data. Weekly-only payloads remain supported.
+- **Monthly Cycle**: `per1MonthResetTime` supplies the reset timestamp. No fixed 30-day duration or cycle start is inferred, so monthly pace and runway can remain unknown while percentage availability stays measurable. See [Alibaba's Token Plan quota rules](https://www.alibabacloud.com/help/en/model-studio/token-plan-usage-quota).
 
 ---
 

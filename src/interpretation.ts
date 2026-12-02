@@ -498,18 +498,22 @@ function alibabaSemantics(
   windows: QuotaWindow[],
   generatedAt: string,
 ): QuotaSemantics {
-  const account = windows.filter(({ id }) => id === "weekly");
+  const account = windows.filter(({ id }) =>
+    ["weekly", "monthly"].includes(id),
+  );
+  const monthlyAccount = account.filter(({ id }) => id === "monthly");
+  const accountBounds = monthlyAccount.length > 0 ? monthlyAccount : account;
   const modelWindows = windows.filter(({ id }) => id.startsWith("model:"));
   const unresolved = windows.filter(
     (window) => !account.includes(window) && !modelWindows.includes(window),
   );
   const unresolvedIds = unresolved.map(({ id }) => id);
   const effectiveAvailability: EffectiveAvailability[] = [];
-  if (account.length > 0) {
+  if (accountBounds.length > 0) {
     effectiveAvailability.push(
       unresolved.length > 0
-        ? unresolvedAvailability("all_models", account, unresolvedIds)
-        : availability("all_models", account, generatedAt),
+        ? unresolvedAvailability("all_models", accountBounds, unresolvedIds)
+        : availability("all_models", accountBounds, generatedAt),
     );
   }
   const models = new Map<string, QuotaWindow[]>();
@@ -528,17 +532,24 @@ function alibabaSemantics(
     );
   }
   if (unresolved.length > 0) {
+    const accountDescription =
+      monthlyAccount.length > 0
+        ? "Alibaba's monthly Token Plan window determines account scope; any reported weekly window is retained as legacy data and is not treated as a concurrent cap."
+        : "Alibaba's legacy weekly Token Plan window determines account scope.";
     return {
       status: "partial",
-      description:
-        "Alibaba's account weekly window binds the account scope, while model-scoped limits bind only their named model. Unfamiliar windows are not assigned to either scope, so effective percentages remain unknown.",
+      description: `${accountDescription} Model-scoped limits bind only their named model. Unfamiliar windows are not assigned to either scope, so effective percentages remain unknown.`,
       effectiveAvailability,
       unresolvedWindowIds: unresolvedIds,
     };
   }
+  const accountDescription =
+    monthlyAccount.length > 0
+      ? "Alibaba's monthly Token Plan window determines account scope; any reported weekly window is retained as legacy data and is not treated as a concurrent cap."
+      : "Alibaba's legacy weekly Token Plan window is available at account scope.";
   return knownSemantics(
     effectiveAvailability,
-    "Alibaba's account weekly window is available at account scope; model-scoped limits bind only their named model and never become an account-wide bound.",
+    `${accountDescription} Model-scoped limits bind only their named model and never become an account-wide bound.`,
   );
 }
 

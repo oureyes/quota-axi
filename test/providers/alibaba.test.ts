@@ -106,6 +106,83 @@ describe("Alibaba bl usage provider", () => {
     });
   });
 
+  it("normalizes the monthly Token Plan payload without inventing a cycle", async () => {
+    const argsFile = join(tempDir, "args");
+    installMockBl(
+      argsFile,
+      readFileSync(
+        join(process.cwd(), "test/fixtures/alibaba/usage-monthly.json"),
+        "utf8",
+      ),
+    );
+    process.env.PATH = tempDir;
+
+    const report = await createAlibabaAdapter().fetchQuota(OPTIONS);
+
+    expect(report).toMatchObject({
+      provider: "alibaba",
+      plan: "Alibaba Coding Plan",
+      state: { status: "fresh", stale: false },
+      windows: [
+        {
+          id: "monthly",
+          label: "month",
+          kind: "monthly",
+          percentUsed: Number("18.372141099626998"),
+          percentRemaining: 81.627858900373,
+          resetsAt: "2026-12-12T16:00:00.000Z",
+        },
+      ],
+    });
+    expect(report.windows[0]).not.toHaveProperty("windowSeconds");
+    expect(report.windows[0]).not.toHaveProperty("startsAt");
+  });
+
+  it("keeps weekly, monthly, and repeated model limits as separate windows", () => {
+    const normalized = normalizeAlibabaUsage({
+      per1WeekPercentage: 0.35,
+      per1WeekResetTime: 1_800_000_000,
+      per1MonthPercentage: 0.7,
+      per1MonthResetTime: 1_810_000_000,
+      limits: [
+        { model: "qwen-plus", percentage: 25 },
+        { model: "qwen-plus", percentage: 50 },
+      ],
+    });
+
+    expect(normalized.windows.map(({ id }) => id)).toEqual([
+      "weekly",
+      "monthly",
+      "model:qwen-plus",
+      "model:qwen-plus:2",
+    ]);
+    expect(normalized.windows.slice(0, 2)).toMatchObject([
+      { percentRemaining: 65 },
+      { percentRemaining: 30 },
+    ]);
+  });
+
+  it.each([
+    ["zero used", 0, 0, 100],
+    ["a full fraction", 1, 100, 0],
+    ["a percentage scale", 25, 25, 75],
+  ])(
+    "normalizes monthly usage for %s",
+    (_description, input, used, remaining) => {
+      expect(
+        normalizeAlibabaUsage({ per1MonthPercentage: input }).windows,
+      ).toEqual([
+        {
+          id: "monthly",
+          label: "month",
+          kind: "monthly",
+          percentUsed: used,
+          percentRemaining: remaining,
+        },
+      ]);
+    },
+  );
+
   it("returns no windows for malformed Token Plan data", () => {
     expect(normalizeAlibabaUsage({ per1WeekResetTime: 1 })).toEqual({
       plan: "Alibaba Coding Plan",
@@ -147,7 +224,10 @@ describe("Alibaba bl usage provider", () => {
     ["an incomplete model limit", { limits: [{ model: "qwen-plus" }] }],
     ["an invalid weekly percentage", { per1WeekPercentage: "bad" }],
     ["an invalid weekly reset", { per1WeekResetTime: {} }],
+    ["an invalid monthly percentage", { per1MonthPercentage: "bad" }],
+    ["an invalid monthly reset", { per1MonthResetTime: {} }],
     ["a reset without usage evidence", { per1WeekResetTime: 1 }],
+    ["a monthly reset without usage evidence", { per1MonthResetTime: 1 }],
   ])("reports invalid CLI data for %s", async (_description, payload) => {
     const argsFile = join(tempDir, "args");
     installMockBl(argsFile, JSON.stringify(payload));
