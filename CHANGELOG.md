@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.71](https://github.com/kunchenguid/quota-axi/compare/quota-axi-v0.1.70...quota-axi-v0.1.71) (2026-12-02)
+
+
+### Bug Fixes
+
+* **agy:** preserve active quota signals past epoch reset sentinels ([#408](https://github.com/kunchenguid/quota-axi/issues/408)) ([9fe50cc](https://github.com/kunchenguid/quota-axi/commit/9fe50cc2a66aade6de91de5e2c1078530a34cef9))
+
 ## [0.1.70](https://github.com/kunchenguid/quota-axi/compare/quota-axi-v0.1.69...quota-axi-v0.1.70) (2026-11-26)
 
 
